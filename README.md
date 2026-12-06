@@ -1,4 +1,4 @@
-# 🛍️ Smart Mall Management System
+# 🛍️ Smart Bajar
 
 A production-quality, AI-powered **Smart Mall Management System** built with the **MERN stack** (MongoDB, Express, React, Node.js). It supports a full multi-shop mall with three role-based dashboards (Mall Administrator, Shop Owner, Customer), real-time notifications, automated billing, returns/refunds, loyalty points, and **15 genuinely data-connected AI features**.
 
