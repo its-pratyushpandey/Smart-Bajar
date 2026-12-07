@@ -21,7 +21,7 @@ export const connectSocket = (token) => {
   }
   socket = io(SOCKET_URL, {
     auth: { token },
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
     reconnection: true,
     reconnectionAttempts: 3,
     reconnectionDelay: 1500,

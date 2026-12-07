@@ -1,16 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm --prefix backend ci && npm --prefix frontend ci",
+  "installCommand": "npm --prefix frontend ci",
   "buildCommand": "npm --prefix frontend run build",
   "outputDirectory": "frontend/dist",
-  "functions": {
-    "api/index.js": {
-      "includeFiles": "backend/src/**"
-    }
-  },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.js" },
-    { "source": "/health", "destination": "/api/index.js" },
-    { "source": "/((?!assets/|images/|logo\\.svg|api/|health).*)", "destination": "/index.html" }
+    { "source": "/api/(.*)", "destination": "https://smart-3k0f.onrender.com/api/$1" },
+    { "source": "/uploads/(.*)", "destination": "https://smart-3k0f.onrender.com/uploads/$1" },
+    { "source": "/socket.io/(.*)", "destination": "https://smart-3k0f.onrender.com/socket.io/$1" },
+    { "source": "/health", "destination": "https://smart-3k0f.onrender.com/health" },
+    { "source": "/((?!api/|uploads/|socket\\.io/|health|assets/|images/|logo\\.svg).*)", "destination": "/index.html" }
   ]
 }
