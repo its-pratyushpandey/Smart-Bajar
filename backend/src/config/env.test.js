@@ -42,6 +42,17 @@ test('isOriginAllowed handles normalized multi-origin lists and production block
   assert.equal(isOriginAllowed('https://evil.example.com', prodCfg, 'preview-abc.vercel.app'), false);
   assert.equal(isOriginAllowed(undefined, prodCfg), true);
 
+  const wildcardCfg = {
+    isProd: true,
+    clientUrls: ['https://*.vercel.app', 'https://smartmall.example.com'],
+  };
+  assert.equal(
+    isOriginAllowed('https://frontend-9wo7tp96e-pratyushs-projects-f95291d2.vercel.app', wildcardCfg),
+    true
+  );
+  assert.equal(isOriginAllowed('https://evil.vercel.app.attacker.com', wildcardCfg), false);
+  assert.equal(isOriginAllowed('https://foo.vercel.app@evil.com', wildcardCfg), false);
+
   const devCfg = { isProd: false, clientUrls: ['https://preview.example.com'] };
   assert.equal(isOriginAllowed('http://localhost:5173/', devCfg), true);
   assert.equal(isOriginAllowed('http://localhost:5174', devCfg), true);

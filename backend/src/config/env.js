@@ -22,6 +22,13 @@ const normalizeOrigin = (origin = '') => String(origin).trim().replace(/\/+$/, '
 const parseOrigins = (raw) =>
   [...new Set(String(raw || '').split(',').map(normalizeOrigin).filter(Boolean))];
 
+const matchesOriginPattern = (pattern, origin) => {
+  if (pattern === '*') return true;
+  if (!pattern.includes('*')) return pattern === origin;
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+');
+  return new RegExp(`^${escaped}$`, 'i').test(origin);
+};
+
 const INSECURE_DEFAULTS = new Set([
   'dev_only_insecure_secret_change_me',
   'dev_only_insecure_refresh_change_me',
@@ -88,16 +95,19 @@ export const env = {
 export const isOriginAllowed = (origin, config = env, requestHost = '') => {
   if (!origin) return true;
   const normalized = normalizeOrigin(origin);
-  if (config.clientUrls.includes(normalized)) return true;
+  let parsed;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    return false;
+  }
+  if (parsed.origin !== normalized) return false;
+  if (config.clientUrls.some((pattern) => matchesOriginPattern(pattern, normalized))) return true;
   if (!config.isProd && LOCAL_DEV_ORIGIN_RE.test(normalized)) return true;
   if (requestHost) {
-    try {
-      const originHost = new URL(normalized).host.toLowerCase();
-      const targetHost = String(requestHost).split(',')[0].trim().toLowerCase();
-      if (originHost && targetHost && originHost === targetHost) return true;
-    } catch {
-      /* invalid origin URL */
-    }
+    const originHost = parsed.host.toLowerCase();
+    const targetHost = String(requestHost).split(',')[0].trim().toLowerCase();
+    if (originHost && targetHost && originHost === targetHost) return true;
   }
   return false;
 };
