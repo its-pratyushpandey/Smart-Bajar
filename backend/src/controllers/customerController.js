@@ -45,7 +45,7 @@ export const listCustomers = asyncHandler(async (req, res) => {
 
 export const getCustomer = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  if (req.user.role === ROLES.CUSTOMER && String(req.user._id) !== String(id)) {
+  if (req.user.role !== ROLES.ADMIN && String(req.user._id) !== String(id)) {
     throw ApiError.forbidden('You can only view your own profile.');
   }
   const user = await User.findById(id).select('name email phone avatar addresses wishlist createdAt');

@@ -1,6 +1,14 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || (typeof window !== 'undefined' ? window.location.origin : '');
+const normalizeSocketUrl = (raw = '') =>
+  String(raw || '')
+    .trim()
+    .replace(/\/api\/v1\/?$/i, '')
+    .replace(/\/+$/, '');
+
+const SOCKET_URL =
+  normalizeSocketUrl(import.meta.env?.VITE_SOCKET_URL || import.meta.env?.VITE_API_URL) ||
+  (typeof window !== 'undefined' ? window.location.origin : '');
 
 let socket = null;
 
@@ -15,8 +23,8 @@ export const connectSocket = (token) => {
     auth: { token },
     transports: ['websocket', 'polling'],
     reconnection: true,
-    reconnectionAttempts: 8,
-    reconnectionDelay: 1200,
+    reconnectionAttempts: 3,
+    reconnectionDelay: 1500,
   });
   return socket;
 };

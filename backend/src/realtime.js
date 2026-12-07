@@ -1,12 +1,12 @@
 import { Server } from 'socket.io';
 import { verifyAccessToken } from './utils/token.js';
-import env from './config/env.js';
+import { corsOriginCallback } from './config/env.js';
 
 let io = null;
 
 export const initRealtime = (httpServer) => {
   io = new Server(httpServer, {
-    cors: { origin: env.clientUrl, credentials: true },
+    cors: { origin: corsOriginCallback, credentials: true },
   });
 
   io.use((socket, next) => {

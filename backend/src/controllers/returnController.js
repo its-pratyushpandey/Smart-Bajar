@@ -34,7 +34,7 @@ export const createReturn = asyncHandler(async (req, res) => {
   if (qty > returnableQty) throw ApiError.badRequest(`You can return at most ${returnableQty} unit(s) of this item.`);
 
   const unitRefund = item.lineTotal / item.quantity;
-  const refundAmount = Number(req.body.refundAmount) || round(unitRefund * qty);
+  const refundAmount = round(unitRefund * qty);
 
   const returnRequest = await ReturnRequest.create({
     order: order._id,
@@ -152,6 +152,9 @@ const TRANSITIONS = {
 
 export const updateReturnStatus = asyncHandler(async (req, res) => {
   const { status, note = '' } = req.body;
+  if (!Object.values(RETURN_STATUS).includes(status)) {
+    throw ApiError.badRequest('Invalid return status.');
+  }
   const returnRequest = await ReturnRequest.findById(req.params.id);
   if (!returnRequest) throw ApiError.notFound('Return request not found.');
 

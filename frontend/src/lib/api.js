@@ -1,6 +1,12 @@
 import axios from 'axios';
 
-const API_BASE = `${import.meta.env?.VITE_API_URL || ''}/api/v1`;
+export const normalizeApiBase = (rawUrl = '') => {
+  const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '/api/v1';
+  return cleaned.endsWith('/api/v1') ? cleaned : `${cleaned}/api/v1`;
+};
+
+const API_BASE = normalizeApiBase(import.meta.env?.VITE_API_URL);
 
 export const api = axios.create({
   baseURL: API_BASE,
@@ -28,9 +34,15 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error?.response?.status;
+    const serverMessage = error?.response?.data?.message;
+    const fallback404 =
+      status === 404 && !serverMessage
+        ? 'API endpoint not found (404). Make sure the backend API is running and VITE_API_URL points to your backend URL.'
+        : null;
     const payload = {
       message:
-        error?.response?.data?.message ||
+        serverMessage ||
+        fallback404 ||
         error?.message ||
         'Something went wrong. Please try again.',
       errors: error?.response?.data?.errors || null,

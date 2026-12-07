@@ -65,13 +65,24 @@ export const buildOrderDraft = async ({
     });
   }
 
+  const safeShippingFee = Math.max(0, Number(shippingFee) || 0);
+  const safeCouponDiscount = 0; // Do not trust client-supplied discounts without server coupon validation.
   const subtotal = sum(lineItems, 'lineSubtotal');
   const discountTotal = sum(lineItems, 'lineDiscount');
   const taxTotal = sum(lineItems, 'lineTax');
   const loyaltyDiscount = round(loyalty.pointsToCurrency(loyaltyPointsRedeemed));
-  const grandTotal = Math.max(0, round(subtotal + taxTotal + shippingFee - loyaltyDiscount - couponDiscount));
+  const grandTotal = Math.max(0, round(subtotal + taxTotal + safeShippingFee - loyaltyDiscount - safeCouponDiscount));
 
-  return { lineItems, subtotal, discountTotal, taxTotal, shippingFee, loyaltyDiscount, couponDiscount, grandTotal };
+  return {
+    lineItems,
+    subtotal,
+    discountTotal,
+    taxTotal,
+    shippingFee: safeShippingFee,
+    loyaltyDiscount,
+    couponDiscount: safeCouponDiscount,
+    grandTotal,
+  };
 };
 
 const isDigital = (method) => method !== PAYMENT_METHODS.CASH;
@@ -83,7 +94,6 @@ export const placeOrder = async ({ user, payload }) => {
     paymentMethod = PAYMENT_METHODS.CASH,
     loyaltyPointsToRedeem = 0,
     couponCode = '',
-    couponDiscount: incomingCouponDiscount = 0,
     shippingFee = 0,
     notes = '',
   } = payload;
@@ -95,8 +105,8 @@ export const placeOrder = async ({ user, payload }) => {
   const draft = await buildOrderDraft({
     items,
     loyaltyPointsRedeemed: pointsToRedeem,
-    shippingFee: Number(shippingFee) || 0,
-    couponDiscount: Number(incomingCouponDiscount) || 0,
+    shippingFee: Math.max(0, Number(shippingFee) || 0),
+    couponDiscount: 0,
   });
 
   const shopIds = [...new Set(draft.lineItems.map((li) => String(li.shop)).filter(Boolean))];

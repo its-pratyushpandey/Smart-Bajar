@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Router } from 'express';
 import authRoutes from './authRoutes.js';
 import shopRoutes from './shopRoutes.js';
@@ -14,7 +15,15 @@ import aiRoutes from './aiRoutes.js';
 
 const router = Router();
 
-router.get('/health', (_req, res) => res.json({ success: true, status: 'ok', time: new Date().toISOString() }));
+router.get('/health', (_req, res) => {
+  const connected = mongoose.connection.readyState === 1;
+  res.status(connected ? 200 : 503).json({
+    success: connected,
+    status: connected ? 'ok' : 'degraded',
+    db: connected ? 'connected' : 'disconnected',
+    time: new Date().toISOString(),
+  });
+});
 
 router.use('/auth', authRoutes);
 router.use('/shops', shopRoutes);

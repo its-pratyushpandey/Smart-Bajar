@@ -36,6 +36,19 @@ export const listMyOrders = asyncHandler(async (req, res) => {
   return sendPaginated(res, orders, buildPaginationMeta({ page, limit, total }));
 });
 
+const assertOrderAccess = async (order, user) => {
+  const isOwner = String(order.customer?._id || order.customer) === String(user._id);
+  const isAdmin = user.role === ROLES.ADMIN;
+  let isShopOwner = false;
+  if (user.role === ROLES.SHOP_OWNER) {
+    const ids = (await ownerShopIds(user._id)).map(String);
+    isShopOwner = (order.shops || []).some((s) => ids.includes(String(s)));
+  }
+  if (!isOwner && !isAdmin && !isShopOwner) {
+    throw ApiError.forbidden('You cannot view this order.');
+  }
+};
+
 export const getOrder = asyncHandler(async (req, res) => {
   const order = await Order.findById(req.params.id)
     .populate('customer', 'name email phone')
@@ -43,14 +56,7 @@ export const getOrder = asyncHandler(async (req, res) => {
     .populate('items.shop', 'name floor');
   if (!order) throw ApiError.notFound('Order not found.');
 
-  const isOwner = String(order.customer?._id || order.customer) === String(req.user._id);
-  const isAdmin = req.user.role === ROLES.ADMIN;
-  let isShopOwner = false;
-  if (req.user.role === ROLES.SHOP_OWNER) {
-    const ids = (await ownerShopIds(req.user._id)).map(String);
-    isShopOwner = (order.shops || []).some((s) => ids.includes(String(s)));
-  }
-  if (!isOwner && !isAdmin && !isShopOwner) throw ApiError.forbidden('You cannot view this order.');
+  await assertOrderAccess(order, req.user);
 
   return sendSuccess(res, order);
 });
@@ -115,8 +121,9 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
 });
 
 export const orderTimeline = asyncHandler(async (req, res) => {
-  const order = await Order.findById(req.params.id).select('status statusHistory items returnedQuantity placedAt');
+  const order = await Order.findById(req.params.id).select('customer shops status statusHistory items returnedQuantity placedAt');
   if (!order) throw ApiError.notFound('Order not found.');
+  await assertOrderAccess(order, req.user);
   return sendSuccess(res, {
     currentStatus: order.status,
     flow: ORDER_STATUS_FLOW,

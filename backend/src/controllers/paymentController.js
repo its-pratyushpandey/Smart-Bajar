@@ -28,15 +28,36 @@ export const listPayments = asyncHandler(async (req, res) => {
   return sendPaginated(res, payments, buildPaginationMeta({ page, limit, total }));
 });
 
+const assertPaymentAccess = async (payment, user) => {
+  if (user.role === ROLES.ADMIN) return;
+  if (user.role === ROLES.CUSTOMER) {
+    const customerId = payment.customer?._id || payment.customer;
+    if (String(customerId) === String(user._id)) return;
+    throw ApiError.forbidden('You can only view your own payments.');
+  }
+  if (user.role === ROLES.SHOP_OWNER) {
+    const [shops, order] = await Promise.all([
+      Shop.find({ owner: user._id }).select('_id'),
+      Order.findById(payment.order).select('shops'),
+    ]);
+    const ownedIds = new Set(shops.map((s) => String(s._id)));
+    const hasShop = order?.shops?.some((s) => ownedIds.has(String(s)));
+    if (hasShop) return;
+  }
+  throw ApiError.forbidden('You cannot access this payment.');
+};
+
 export const getPaymentByOrder = asyncHandler(async (req, res) => {
   const payment = await Payment.findOne({ order: req.params.orderId }).populate('customer', 'name email');
   if (!payment) throw ApiError.notFound('Payment not found for this order.');
+  await assertPaymentAccess(payment, req.user);
   return sendSuccess(res, payment);
 });
 
 export const markAsPaid = asyncHandler(async (req, res) => {
   const payment = await Payment.findById(req.params.id);
   if (!payment) throw ApiError.notFound('Payment not found.');
+  await assertPaymentAccess(payment, req.user);
   if (payment.status === PAYMENT_STATUS.PAID) throw ApiError.badRequest('Payment is already marked as paid.');
   payment.status = PAYMENT_STATUS.PAID;
   payment.paidAt = new Date();
@@ -58,10 +79,12 @@ export const refundPayment = asyncHandler(async (req, res) => {
   const { amount, reason = 'Refund issued', method } = req.body;
   const payment = await Payment.findById(req.params.id);
   if (!payment) throw ApiError.notFound('Payment not found.');
+  await assertPaymentAccess(payment, req.user);
 
-  const refundAmount = Number(amount) || payment.amount - payment.refundedAmount;
-  const remaining = payment.amount - payment.refundedAmount;
-  if (refundAmount <= 0 || refundAmount > remaining) {
+  const remaining = Math.round((payment.amount - payment.refundedAmount) * 100) / 100;
+  const hasExplicitAmount = amount !== undefined && amount !== null && amount !== '';
+  const refundAmount = hasExplicitAmount ? Number(amount) : remaining;
+  if (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > remaining) {
     throw ApiError.badRequest(`Refund must be between 0 and ${remaining}.`);
   }
 
@@ -93,6 +116,11 @@ export const refundPayment = asyncHandler(async (req, res) => {
 export const paymentSummary = asyncHandler(async (req, res) => {
   const match = {};
   if (req.user.role === ROLES.CUSTOMER) match.customer = req.user._id;
+  if (req.user.role === ROLES.SHOP_OWNER) {
+    const shops = await Shop.find({ owner: req.user._id }).select('_id');
+    const orders = await Order.find({ shops: { $in: shops.map((s) => s._id) } }).select('_id');
+    match.order = { $in: orders.map((o) => o._id) };
+  }
   const rows = await Payment.aggregate([
     { $match: match },
     {

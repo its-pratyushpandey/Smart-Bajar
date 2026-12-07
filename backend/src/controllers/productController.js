@@ -135,6 +135,10 @@ export const updateProduct = asyncHandler(async (req, res) => {
   if (req.user.role !== ROLES.ADMIN && String(product.owner) !== String(req.user._id)) {
     throw ApiError.forbidden('You can only edit products from your own shops.');
   }
+  if (req.body.shop && String(req.body.shop) !== String(product.shop)) {
+    const targetShop = await assertShopAccess(req.body.shop, req.user);
+    product.owner = targetShop.owner;
+  }
   const blocked = ['_id', 'owner', 'soldCount', 'viewCount', 'rating', 'numReviews'];
   Object.entries(req.body).forEach(([key, value]) => {
     if (!blocked.includes(key)) product[key] = value;
@@ -191,10 +195,16 @@ export const getSimilar = asyncHandler(async (req, res) => {
 
 export const bulkLowStock = asyncHandler(async (req, res) => {
   const filter = { isActive: true, $expr: { $lte: ['$stock', '$lowStockThreshold'] } };
-  if (req.query.shop) filter.shop = req.query.shop;
-  else if (req.user?.role === ROLES.SHOP_OWNER) {
-    const shops = await Shop.find({ owner: req.user._id }).select('_id');
-    filter.shop = { $in: shops.map((s) => s._id) };
+  if (req.user?.role === ROLES.SHOP_OWNER) {
+    if (req.query.shop) {
+      await assertShopAccess(req.query.shop, req.user);
+      filter.shop = req.query.shop;
+    } else {
+      const shops = await Shop.find({ owner: req.user._id }).select('_id');
+      filter.shop = { $in: shops.map((s) => s._id) };
+    }
+  } else if (req.query.shop) {
+    filter.shop = req.query.shop;
   }
   const products = await Product.find(filter).sort({ stock: 1 }).populate('shop', 'name').limit(50);
   return sendSuccess(res, products);

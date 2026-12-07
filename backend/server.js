@@ -1,11 +1,12 @@
 import http from 'http';
 import app from './src/app.js';
-import env from './src/config/env.js';
-import { connectDB } from './src/config/db.js';
+import env, { validateProductionEnv } from './src/config/env.js';
+import { connectDB, disconnectDB } from './src/config/db.js';
 import { initRealtime } from './src/realtime.js';
 
 const start = async () => {
   try {
+    validateProductionEnv();
     await connectDB();
     const server = http.createServer(app);
     initRealtime(server);
@@ -24,10 +25,17 @@ const start = async () => {
       );
     });
 
-    const shutdown = async (signal) => {
+    const shutdown = (signal) => {
       // eslint-disable-next-line no-console
       console.log(`\n[server] ${signal} received, shutting down...`);
-      server.close(() => process.exit(0));
+      const timer = setTimeout(() => process.exit(0), 3000);
+      timer.unref();
+      server.close(async () => {
+        clearTimeout(timer);
+        await disconnectDB().catch(() => null);
+        process.exit(0);
+      });
+      server.closeIdleConnections?.();
     };
     process.on('SIGINT', () => shutdown('SIGINT'));
     process.on('SIGTERM', () => shutdown('SIGTERM'));
